@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="islet_accent">#5D5FEF</color>
+    <color name="islet_bg_light">#F5F6FA</color>
+    <color name="islet_island_dark">#14161E</color>
+</resources>

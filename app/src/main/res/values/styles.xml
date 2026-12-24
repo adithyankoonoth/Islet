@@ -1,1 +1,12 @@
-<resources><style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar"><item name="android:fontFamily">sans</item><item name="android:colorAccent">#5D5FEF</item><item name="android:windowLightStatusBar">true</item><item name="android:statusBarColor">#F5F6FA</item><item name="android:navigationBarColor">#F5F6FA</item></style></resources>
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">@color/islet_accent</item>
+        <item name="colorAccent">@color/islet_accent</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">@color/islet_bg_light</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">@color/islet_bg_light</item>
+        <item name="android:navigationBarColor">@color/islet_bg_light</item>
+    </style>
+</resources>

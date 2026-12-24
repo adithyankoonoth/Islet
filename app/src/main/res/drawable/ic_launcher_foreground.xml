@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Floating pill island -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,42h40c6.63,0 12,5.37 12,12s-5.37,12 -12,12h-40c-6.63,0 -12,-5.37 -12,-12s5.37,-12 12,-12z" />
+    <!-- Accent indicator dot -->
+    <path
+        android:fillColor="#5D5FEF"
+        android:pathData="M36,48a6,6 0 1,0 0.01,0z" />
+    <!-- Minimal pill wave bars -->
+    <path
+        android:fillColor="#14161E"
+        android:pathData="M50,51h3v6h-3zM56,48h3v12h-3zM62,50h3v8h-3zM68,52h3v4h-3z" />
+</vector>

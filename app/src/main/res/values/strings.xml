@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Islet</string>
+    <string name="notification_listener_label">Islet Live Activities &amp; Media</string>
+    <string name="channel_overlay_name">Islet Floating Island</string>
+    <string name="channel_overlay_desc">Keeps your floating island and virtual pet running smoothly</string>
+    <string name="channel_timer_name">Islet Timer Alerts</string>
+    <string name="channel_timer_desc">Alerts when a countdown timer finishes</string>
+</resources>
