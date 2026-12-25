@@ -9,6 +9,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -44,3 +46,20 @@ jobs:
         with:
           name: islet-release-apk
           path: app/build/outputs/apk/release/*.apk
+
+      - name: Prepare direct download APK
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: cp app/build/outputs/apk/debug/app-debug.apk Islet.apk
+
+      - name: Publish latest GitHub Release
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Islet Latest Build
+          body: |
+            Latest installable Android APK for **Islet** (`com.favverse.islet`).
+            Requires Android 10 (API 29) or newer. No root required.
+          files: Islet.apk
+          prerelease: false
+          make_latest: true
