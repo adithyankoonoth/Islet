@@ -39,11 +39,13 @@ class PetView(context: Context) : View(context) {
         themeMode: ThemeMode,
         mood: PetMood,
         animationsEnabled: Boolean,
-        hapticsEnabled: Boolean
+        hapticsEnabled: Boolean,
+        isWalking: Boolean = false
     ) {
         drawable.petType = petType
         drawable.themeMode = themeMode
         drawable.mood = mood
+        drawable.isWalking = isWalking
         this.animationsEnabled = animationsEnabled
         this.hapticsEnabled = hapticsEnabled
         if (animationsEnabled && isAttachedToWindow) {

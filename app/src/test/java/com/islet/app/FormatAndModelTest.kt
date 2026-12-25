@@ -29,6 +29,11 @@ class FormatAndModelTest {
         assertEquals(PetType.CAPYBARA, PetType.fromId("capybara"))
         assertEquals(PetType.FOX, PetType.fromId("fox"))
         assertEquals(PetType.PENGUIN, PetType.fromId("penguin"))
+        assertEquals(PetType.BUNNY, PetType.fromId("bunny"))
+        assertEquals(PetType.PANDA, PetType.fromId("panda"))
+        assertEquals(PetType.FROG, PetType.fromId("frog"))
+        assertEquals(PetType.SHIBA, PetType.fromId("shiba"))
         assertEquals(PetType.CAT, PetType.fromId("invalid"))
+        assertEquals(8, PetType.entries.size)
     }
 }

@@ -37,7 +37,8 @@ class SettingsRepository(context: Context) {
             themeMode = ThemeMode.fromId(prefs.getString(KEY_THEME_MODE, ThemeMode.NORMAL.id)),
             selectedPet = PetType.fromId(prefs.getString(KEY_SELECTED_PET, PetType.CAT.id)),
             petEnabled = prefs.getBoolean(KEY_PET_ENABLED, true),
-            petSizeDp = prefs.getFloat(KEY_PET_SIZE_DP, 52f).coerceIn(36f, 84f),
+            petMovementEnabled = prefs.getBoolean(KEY_PET_MOVEMENT_ENABLED, false),
+            petSizeDp = prefs.getFloat(KEY_PET_SIZE_DP, 26f).coerceIn(18f, 44f),
             petOffsetX = prefs.getInt(KEY_PET_OFFSET_X, 18),
             petOffsetY = prefs.getInt(KEY_PET_OFFSET_Y, 46),
             islandWidthScale = prefs.getFloat(KEY_ISLAND_WIDTH_SCALE, 1.0f).coerceIn(0.8f, 1.25f),
@@ -65,6 +66,7 @@ class SettingsRepository(context: Context) {
             .putString(KEY_THEME_MODE, s.themeMode.id)
             .putString(KEY_SELECTED_PET, s.selectedPet.id)
             .putBoolean(KEY_PET_ENABLED, s.petEnabled)
+            .putBoolean(KEY_PET_MOVEMENT_ENABLED, s.petMovementEnabled)
             .putFloat(KEY_PET_SIZE_DP, s.petSizeDp)
             .putInt(KEY_PET_OFFSET_X, s.petOffsetX)
             .putInt(KEY_PET_OFFSET_Y, s.petOffsetY)
@@ -93,6 +95,7 @@ class SettingsRepository(context: Context) {
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_SELECTED_PET = "selected_pet"
         private const val KEY_PET_ENABLED = "pet_enabled"
+        private const val KEY_PET_MOVEMENT_ENABLED = "pet_movement_enabled"
         private const val KEY_PET_SIZE_DP = "pet_size_dp"
         private const val KEY_PET_OFFSET_X = "pet_offset_x"
         private const val KEY_PET_OFFSET_Y = "pet_offset_y"

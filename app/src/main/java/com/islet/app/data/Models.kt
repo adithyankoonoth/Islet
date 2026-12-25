@@ -16,7 +16,11 @@ enum class PetType(val id: String, val displayName: String, val personality: Str
     CAT("cat", "Cat", "Curious & cozy"),
     CAPYBARA("capybara", "Capybara", "Calm & unbothered"),
     PENGUIN("penguin", "Penguin", "Cheerful & bouncy"),
-    FOX("fox", "Fox", "Playful & alert");
+    FOX("fox", "Fox", "Playful & alert"),
+    BUNNY("bunny", "Bunny", "Soft & hoppy"),
+    PANDA("panda", "Panda", "Sleepy & sweet"),
+    FROG("frog", "Frog", "Perky & tiny"),
+    SHIBA("shiba", "Shiba", "Loyal & sunny");
 
     companion object {
         fun fromId(id: String?): PetType = entries.firstOrNull { it.id == id } ?: CAT
@@ -48,7 +52,8 @@ data class IslandSettings(
     val themeMode: ThemeMode = ThemeMode.NORMAL,
     val selectedPet: PetType = PetType.CAT,
     val petEnabled: Boolean = true,
-    val petSizeDp: Float = 52f,
+    val petMovementEnabled: Boolean = false,
+    val petSizeDp: Float = 26f,
     val petOffsetX: Int = 18,
     val petOffsetY: Int = 46,
     val islandWidthScale: Float = 1.0f,

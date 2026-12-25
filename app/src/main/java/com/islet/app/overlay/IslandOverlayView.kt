@@ -1,6 +1,7 @@
 package com.islet.app.overlay
 
 import android.animation.LayoutTransition
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
@@ -8,6 +9,7 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -18,9 +20,11 @@ import com.islet.app.data.IslandSettings
 import com.islet.app.data.LiveActivity
 import com.islet.app.data.MediaInfo
 import com.islet.app.data.NotificationPreview
+import com.islet.app.data.PetMood
 import com.islet.app.data.StopwatchState
 import com.islet.app.data.TimerEngine
 import com.islet.app.data.TimerState
+import com.islet.app.pet.PetView
 import com.islet.app.ui.theme.IsletPalette
 import com.islet.app.ui.theme.IsletTheme
 import com.islet.app.ui.theme.ViewBuilders
@@ -57,6 +61,13 @@ class IslandOverlayView(context: Context) : FrameLayout(context) {
 
     var listener: Listener? = null
 
+    private var petMood: PetMood = PetMood.IDLE
+    private var walkAnimator: ValueAnimator? = null
+    private var walkProgress: Float = 0.5f
+    private var walkMovingRight: Boolean = true
+    private var activeWalkPet: PetView? = null
+    private var activeWalkTrackPx: Int = 0
+
     private val rootContainer = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
@@ -69,7 +80,13 @@ class IslandOverlayView(context: Context) : FrameLayout(context) {
         )
     }
 
-    fun render(state: RenderState) {
+    override fun onDetachedFromWindow() {
+        stopWalking()
+        super.onDetachedFromWindow()
+    }
+
+    fun render(state: RenderState, mood: PetMood = PetMood.IDLE) {
+        petMood = mood
         val palette = IsletTheme.of(state.settings.themeMode)
         val animations = state.settings.animationsEnabled
         rootContainer.layoutTransition = if (animations) {
@@ -81,8 +98,10 @@ class IslandOverlayView(context: Context) : FrameLayout(context) {
             null
         }
 
+        activeWalkPet = null
         rootContainer.removeAllViews()
         if (state.isExpanded) {
+            stopWalking()
             rootContainer.addView(buildExpandedCard(state, palette))
         } else {
             rootContainer.addView(buildCollapsedPill(state, palette))
@@ -91,15 +110,14 @@ class IslandOverlayView(context: Context) : FrameLayout(context) {
 
     private fun buildCollapsedPill(state: RenderState, palette: IsletPalette): View {
         val scale = state.settings.islandWidthScale.coerceIn(0.8f, 1.25f)
-        val pillWidth = dp((156f * scale).coerceIn(124f, 240f))
-        val pillHeight = dp(34f)
+        val pillWidth = dp((168f * scale).coerceIn(132f, 250f))
+        val petSizePx = dp(state.settings.petSizeDp.coerceIn(18f, 34f))
+        val pillHeight = maxOf(dp(34f), petSizePx + dp(8f))
         val active = state.activeActivity
+        val s = state.settings
+        val shouldWalk = s.petEnabled && s.petMovementEnabled && s.animationsEnabled
 
-        val pill = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12f), dp(4f), dp(12f), dp(4f))
-            minimumWidth = pillWidth
+        val pillFrame = FrameLayout(context).apply {
             background = ViewBuilders.roundedBg(
                 color = palette.islandBg,
                 radiusPx = dp(99f).toFloat(),
@@ -107,27 +125,76 @@ class IslandOverlayView(context: Context) : FrameLayout(context) {
                 strokeWidthPx = dp(1f).coerceAtLeast(1)
             )
             elevation = dp(6f).toFloat()
+            clipChildren = true
+            clipToPadding = true
             setOnClickListener { listener?.onToggleExpand() }
+            layoutParams = LinearLayout.LayoutParams(pillWidth, pillHeight)
         }
 
-        val dotColor = when (active?.type) {
-            ActivityType.TIMER -> if (palette.mode == com.islet.app.data.ThemeMode.MINIMAL) Color.WHITE else Color.rgb(251, 146, 60)
-            ActivityType.MEDIA -> if (palette.mode == com.islet.app.data.ThemeMode.MINIMAL) Color.WHITE else Color.rgb(129, 140, 248)
-            ActivityType.STOPWATCH -> if (palette.mode == com.islet.app.data.ThemeMode.MINIMAL) Color.WHITE else Color.rgb(56, 189, 248)
-            ActivityType.BATTERY -> when {
-                palette.mode == com.islet.app.data.ThemeMode.MINIMAL -> Color.WHITE
-                state.battery?.isLow == true -> Color.rgb(248, 113, 113)
-                else -> Color.rgb(74, 222, 128)
+        if (active == null && s.petEnabled) {
+            // Idle notch mode: tiny pet lives right inside the island pill!
+            val horizPad = dp(8f)
+            val usableTrack = (pillWidth - horizPad * 2 - petSizePx).coerceAtLeast(0)
+            val petView = createInlinePet(s, isWalking = shouldWalk)
+            val lp = LayoutParams(petSizePx, petSizePx, Gravity.CENTER_VERTICAL or Gravity.START).apply {
+                marginStart = horizPad
             }
-            ActivityType.NOTIFICATION -> if (palette.mode == com.islet.app.data.ThemeMode.MINIMAL) Color.WHITE else Color.rgb(244, 114, 182)
-            else -> palette.islandSubtext
+            pillFrame.addView(petView, lp)
+
+            if (shouldWalk && usableTrack > 0) {
+                activeWalkPet = petView
+                activeWalkTrackPx = usableTrack
+                applyWalkTransform(petView, usableTrack)
+                startWalking()
+            } else {
+                stopWalking()
+                petView.translationX = usableTrack / 2f
+                petView.scaleX = 1f
+            }
+            return pillFrame
         }
 
-        val dot = View(context).apply {
-            background = ViewBuilders.roundedBg(dotColor, dp(99f).toFloat())
+        // Active live activity mode: tiny pet + status dot + label
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10f), dp(3f), dp(12f), dp(3f))
         }
-        val dotSize = dp(8f)
-        pill.addView(dot, LinearLayout.LayoutParams(dotSize, dotSize).apply { marginEnd = dp(8f) })
+
+        if (s.petEnabled) {
+            val petView = createInlinePet(s, isWalking = shouldWalk)
+            row.addView(
+                petView,
+                LinearLayout.LayoutParams(petSizePx, petSizePx).apply { marginEnd = dp(6f) }
+            )
+            if (shouldWalk) {
+                activeWalkPet = petView
+                activeWalkTrackPx = dp(10f)
+                applyWalkTransform(petView, activeWalkTrackPx)
+                startWalking()
+            } else {
+                stopWalking()
+            }
+        } else {
+            stopWalking()
+            val dotColor = when (active?.type) {
+                ActivityType.TIMER -> if (palette.mode == com.islet.app.data.ThemeMode.MINIMAL) Color.WHITE else Color.rgb(251, 146, 60)
+                ActivityType.MEDIA -> if (palette.mode == com.islet.app.data.ThemeMode.MINIMAL) Color.WHITE else Color.rgb(129, 140, 248)
+                ActivityType.STOPWATCH -> if (palette.mode == com.islet.app.data.ThemeMode.MINIMAL) Color.WHITE else Color.rgb(56, 189, 248)
+                ActivityType.BATTERY -> when {
+                    palette.mode == com.islet.app.data.ThemeMode.MINIMAL -> Color.WHITE
+                    state.battery?.isLow == true -> Color.rgb(248, 113, 113)
+                    else -> Color.rgb(74, 222, 128)
+                }
+                ActivityType.NOTIFICATION -> if (palette.mode == com.islet.app.data.ThemeMode.MINIMAL) Color.WHITE else Color.rgb(244, 114, 182)
+                else -> palette.islandSubtext
+            }
+            val dot = View(context).apply {
+                background = ViewBuilders.roundedBg(dotColor, dp(99f).toFloat())
+            }
+            val dotSize = dp(8f)
+            row.addView(dot, LinearLayout.LayoutParams(dotSize, dotSize).apply { marginEnd = dp(8f) })
+        }
 
         val labelText = when (active?.type) {
             ActivityType.TIMER -> {
@@ -152,7 +219,7 @@ class IslandOverlayView(context: Context) : FrameLayout(context) {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }
-        pill.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
         if (state.activities.size > 1) {
             val count = TextView(context).apply {
@@ -161,11 +228,63 @@ class IslandOverlayView(context: Context) : FrameLayout(context) {
                 setTextColor(palette.islandSubtext)
                 setPadding(dp(6f), 0, 0, 0)
             }
-            pill.addView(count)
+            row.addView(count)
         }
 
-        pill.layoutParams = LinearLayout.LayoutParams(pillWidth, pillHeight)
-        return pill
+        pillFrame.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        return pillFrame
+    }
+
+    private fun createInlinePet(settings: IslandSettings, isWalking: Boolean): PetView {
+        return PetView(context).apply {
+            configure(
+                petType = settings.selectedPet,
+                themeMode = settings.themeMode,
+                mood = petMood,
+                animationsEnabled = settings.animationsEnabled,
+                hapticsEnabled = settings.hapticsEnabled,
+                isWalking = isWalking
+            )
+            onPetTapped = {
+                triggerTapReaction(petMood)
+                listener?.onToggleExpand()
+            }
+        }
+    }
+
+    private fun startWalking() {
+        if (walkAnimator?.isRunning == true) return
+        walkAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 3800L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            interpolator = LinearInterpolator()
+            var lastValue = 0f
+            addUpdateListener { anim ->
+                val v = anim.animatedValue as Float
+                if (v > lastValue + 0.0001f) {
+                    walkMovingRight = true
+                } else if (v < lastValue - 0.0001f) {
+                    walkMovingRight = false
+                }
+                lastValue = v
+                walkProgress = v
+                activeWalkPet?.let { pet ->
+                    applyWalkTransform(pet, activeWalkTrackPx)
+                }
+            }
+            start()
+        }
+    }
+
+    private fun applyWalkTransform(pet: PetView, trackPx: Int) {
+        pet.translationX = trackPx * walkProgress
+        pet.scaleX = if (walkMovingRight) 1f else -1f
+    }
+
+    private fun stopWalking() {
+        walkAnimator?.cancel()
+        walkAnimator = null
     }
 
     private fun buildExpandedCard(state: RenderState, palette: IsletPalette): View {
@@ -183,10 +302,18 @@ class IslandOverlayView(context: Context) : FrameLayout(context) {
             layoutParams = LinearLayout.LayoutParams(cardWidth, LinearLayout.LayoutParams.WRAP_CONTENT)
         }
 
-        // Top header with activity switcher chips & collapse button
+        // Top header with tiny pet, activity switcher chips & collapse button
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+        }
+
+        if (state.settings.petEnabled) {
+            val tinySize = dp(24f)
+            val headerPet = createInlinePet(state.settings, isWalking = false).apply {
+                onPetTapped = { triggerTapReaction(petMood) }
+            }
+            header.addView(headerPet, LinearLayout.LayoutParams(tinySize, tinySize).apply { marginEnd = dp(8f) })
         }
 
         val chips = LinearLayout(context).apply {

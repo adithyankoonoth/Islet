@@ -7,10 +7,13 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import com.islet.app.IsletApp
+import com.islet.app.data.BatteryInfo
 import com.islet.app.data.PetMood
 import com.islet.app.data.PetType
+import com.islet.app.data.StopwatchState
 import com.islet.app.data.ThemeMode
-import com.islet.app.pet.PetView
+import com.islet.app.data.TimerState
+import com.islet.app.overlay.IslandOverlayView
 import com.islet.app.ui.theme.IsletPalette
 import com.islet.app.ui.theme.ViewBuilders
 
@@ -36,34 +39,36 @@ object CustomizeScreen {
                 .apply { setPadding(0, dp(context, 2f), 0, dp(context, 16f)) }
         )
 
-        // Live interactive preview
+        // Live interactive preview using the real IslandOverlayView
         val previewCard = ViewBuilders.card(context, palette, 20f).apply {
             gravity = Gravity.CENTER_HORIZONTAL
         }
-        val previewRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+        val previewIsland = IslandOverlayView(context).apply {
+            render(
+                IslandOverlayView.RenderState(
+                    settings = s,
+                    activities = emptyList(),
+                    activeActivity = null,
+                    media = null,
+                    timer = TimerState(),
+                    stopwatch = StopwatchState(),
+                    battery = BatteryInfo(),
+                    notification = null,
+                    isExpanded = false,
+                    nowEpochMs = System.currentTimeMillis()
+                ),
+                mood = PetMood.HAPPY
+            )
         }
-        val pillWidth = dp(context, (156f * s.islandWidthScale).coerceIn(124f, 220f))
-        val pill = ViewBuilders.text(context, "●  Islet Preview", 12.5f, palette.islandText, bold = true).apply {
-            gravity = Gravity.CENTER
-            background = ViewBuilders.roundedBg(palette.islandBg, dp(context, 99f).toFloat(), palette.islandBorder, dp(context, 1f))
-        }
-        previewRow.addView(pill, LinearLayout.LayoutParams(pillWidth, dp(context, 36f)).apply {
-            marginEnd = dp(context, 12f)
-        })
-        if (s.petEnabled) {
-            val petSize = dp(context, s.petSizeDp)
-            val petView = PetView(context).apply {
-                configure(s.selectedPet, s.themeMode, PetMood.HAPPY, s.animationsEnabled, s.hapticsEnabled)
-                onPetTapped = { triggerTapReaction(PetMood.HAPPY) }
-            }
-            previewRow.addView(petView, LinearLayout.LayoutParams(petSize, petSize))
-        }
-        previewCard.addView(previewRow)
+        previewCard.addView(previewIsland)
         previewCard.addView(
-            ViewBuilders.text(context, "Tap the pet to test its reaction", 12f, palette.textMuted)
-                .apply { setPadding(0, dp(context, 10f), 0, 0) }
+            ViewBuilders.text(
+                context,
+                if (s.petMovementEnabled) "Tiny ${s.selectedPet.displayName} is walking inside the island"
+                else "Tiny ${s.selectedPet.displayName} lives inside the notch pill",
+                12f,
+                palette.textMuted
+            ).apply { setPadding(0, dp(context, 10f), 0, 0) }
         )
         page.addView(previewCard)
 
@@ -96,45 +101,57 @@ object CustomizeScreen {
         page.addView(ViewBuilders.sectionLabel(context, palette, "Virtual Pet"))
         val petCard = ViewBuilders.card(context, palette, 16f)
         petCard.addView(
-            ViewBuilders.toggleRow(context, palette, "Show companion pet", "Sits beside the floating island", s.petEnabled) { enabled ->
+            ViewBuilders.toggleRow(context, palette, "Show tiny pet in island", "Lives inside the notch pill", s.petEnabled) { enabled ->
                 repo.update { it.copy(petEnabled = enabled) }
                 onRefresh()
             }
         )
         petCard.addView(ViewBuilders.divider(context, palette))
-        val petGrid = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(context, 10f), 0, dp(context, 6f))
-        }
-        PetType.entries.forEachIndexed { idx, pet ->
-            val selected = s.selectedPet == pet
-            val btn = ViewBuilders.text(context, pet.displayName, 12.5f, if (selected) palette.accent else palette.textPrimary, bold = selected).apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(context, 6f), dp(context, 9f), dp(context, 6f), dp(context, 9f))
-                background = ViewBuilders.roundedBg(
-                    color = if (selected) palette.accentSoft else palette.surfaceElevated,
-                    radiusPx = dp(context, 12f).toFloat(),
-                    strokeColor = if (selected) palette.accent else palette.surfaceBorder,
-                    strokeWidthPx = dp(context, if (selected) 1.5f else 1f).coerceAtLeast(1)
-                )
-                setOnClickListener {
-                    repo.update { it.copy(selectedPet = pet) }
-                    onRefresh()
-                }
+        petCard.addView(
+            ViewBuilders.toggleRow(context, palette, "Pet movement", "Walk back and forth inside the island", s.petMovementEnabled) { enabled ->
+                repo.update { it.copy(petMovementEnabled = enabled) }
+                onRefresh()
             }
-            petGrid.addView(btn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                if (idx < PetType.entries.lastIndex) marginEnd = dp(context, 6f)
-            })
+        )
+        petCard.addView(ViewBuilders.divider(context, palette))
+
+        // 2x4 grid of all 8 pets
+        val petRows = PetType.entries.chunked(4)
+        petRows.forEachIndexed { rowIdx, rowPets ->
+            val petGrid = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, if (rowIdx == 0) dp(context, 10f) else dp(context, 6f), 0, 0)
+            }
+            rowPets.forEachIndexed { idx, pet ->
+                val selected = s.selectedPet == pet
+                val btn = ViewBuilders.text(context, pet.displayName, 12f, if (selected) palette.accent else palette.textPrimary, bold = selected).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(dp(context, 4f), dp(context, 9f), dp(context, 4f), dp(context, 9f))
+                    background = ViewBuilders.roundedBg(
+                        color = if (selected) palette.accentSoft else palette.surfaceElevated,
+                        radiusPx = dp(context, 12f).toFloat(),
+                        strokeColor = if (selected) palette.accent else palette.surfaceBorder,
+                        strokeWidthPx = dp(context, if (selected) 1.5f else 1f).coerceAtLeast(1)
+                    )
+                    setOnClickListener {
+                        repo.update { it.copy(selectedPet = pet) }
+                        onRefresh()
+                    }
+                }
+                petGrid.addView(btn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (idx < rowPets.lastIndex) marginEnd = dp(context, 6f)
+                })
+            }
+            petCard.addView(petGrid)
         }
-        petCard.addView(petGrid)
         petCard.addView(
             sliderRow(
                 context, palette, "Pet size",
                 "${s.petSizeDp.toInt()} dp",
-                progress = ((s.petSizeDp - 36f)).toInt().coerceIn(0, 48),
-                max = 48
+                progress = ((s.petSizeDp - 18f)).toInt().coerceIn(0, 16),
+                max = 16
             ) { p ->
-                repo.update { it.copy(petSizeDp = 36f + p) }
+                repo.update { it.copy(petSizeDp = 18f + p) }
             }
         )
         page.addView(petCard)

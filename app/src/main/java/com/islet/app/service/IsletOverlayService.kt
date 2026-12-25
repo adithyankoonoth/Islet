@@ -22,7 +22,6 @@ import com.islet.app.data.MediaInfo
 import com.islet.app.data.NotificationPreview
 import com.islet.app.data.PetMood
 import com.islet.app.overlay.IslandOverlayView
-import com.islet.app.pet.PetView
 import com.islet.app.ui.MainActivity
 import com.islet.app.ui.theme.ViewBuilders
 import com.islet.app.util.NotificationHelper
@@ -47,8 +46,6 @@ class IsletOverlayService : Service(), IslandOverlayView.Listener {
 
     private var islandView: IslandOverlayView? = null
     private var islandParams: WindowManager.LayoutParams? = null
-    private var petView: PetView? = null
-    private var petParams: WindowManager.LayoutParams? = null
 
     private var latestMedia: MediaInfo? = null
     private var latestBattery: BatteryInfo? = null
@@ -158,45 +155,6 @@ class IsletOverlayService : Service(), IslandOverlayView.Listener {
         islandView = island
         islandParams = iParams
         safeAddView(island, iParams)
-
-        val pet = PetView(this).apply {
-            onPetTapped = {
-                triggerTapReaction(currentPetMood())
-            }
-            onPetDragged = { dx, dy ->
-                val p = petParams
-                if (p != null && petView != null) {
-                    p.x += dx
-                    p.y = (p.y + dy).coerceAtLeast(0)
-                    safeUpdateLayout(this, p)
-                }
-            }
-            onPetDragFinished = {
-                petParams?.let { p ->
-                    IsletApp.instance.settingsRepository.update {
-                        it.copy(petOffsetX = p.x, petOffsetY = p.y)
-                    }
-                }
-            }
-        }
-        val sizePx = ViewBuilders.dp(this, settings.petSizeDp)
-        val pParams = WindowManager.LayoutParams(
-            sizePx,
-            sizePx,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.END
-            x = settings.petOffsetX
-            y = settings.petOffsetY + cutoutTopInset()
-        }
-        petView = pet
-        petParams = pParams
-        if (settings.petEnabled) {
-            safeAddView(pet, pParams)
-        }
     }
 
     private fun setupMonitors() {
@@ -235,7 +193,6 @@ class IsletOverlayService : Service(), IslandOverlayView.Listener {
         serviceScope.launch {
             app.settingsRepository.settings.collectLatest { settings ->
                 updateWindowPositions(settings)
-                syncPetVisibility(settings)
                 renderAll()
             }
         }
@@ -259,24 +216,6 @@ class IsletOverlayService : Service(), IslandOverlayView.Listener {
             p.y = ViewBuilders.dp(this, settings.islandTopOffsetDp.toFloat()) + cutoutTopInset()
             islandView?.let { safeUpdateLayout(it, p) }
         }
-        petParams?.let { p ->
-            val sizePx = ViewBuilders.dp(this, settings.petSizeDp)
-            p.width = sizePx
-            p.height = sizePx
-            p.x = settings.petOffsetX
-            p.y = settings.petOffsetY + cutoutTopInset()
-            petView?.let { if (it.isAttachedToWindow) safeUpdateLayout(it, p) }
-        }
-    }
-
-    private fun syncPetVisibility(settings: IslandSettings) {
-        val pv = petView ?: return
-        val pp = petParams ?: return
-        if (settings.petEnabled && !pv.isAttachedToWindow) {
-            safeAddView(pv, pp)
-        } else if (!settings.petEnabled && pv.isAttachedToWindow) {
-            safeRemoveView(pv)
-        }
     }
 
     private fun renderAll() {
@@ -285,7 +224,6 @@ class IsletOverlayService : Service(), IslandOverlayView.Listener {
         val hideForLock = locked && !settings.showOnLockScreen
 
         islandView?.visibility = if (hideForLock) android.view.View.GONE else android.view.View.VISIBLE
-        petView?.visibility = if (hideForLock || !settings.petEnabled) android.view.View.GONE else android.view.View.VISIBLE
         if (hideForLock) return
 
         val now = System.currentTimeMillis()
@@ -314,15 +252,8 @@ class IsletOverlayService : Service(), IslandOverlayView.Listener {
                 notification = latestNotification,
                 isExpanded = isExpanded,
                 nowEpochMs = now
-            )
-        )
-
-        petView?.configure(
-            petType = settings.selectedPet,
-            themeMode = settings.themeMode,
-            mood = currentPetMood(),
-            animationsEnabled = settings.animationsEnabled,
-            hapticsEnabled = settings.hapticsEnabled
+            ),
+            mood = currentPetMood()
         )
     }
 
@@ -398,9 +329,7 @@ class IsletOverlayService : Service(), IslandOverlayView.Listener {
 
     private fun removeOverlays() {
         islandView?.let { safeRemoveView(it) }
-        petView?.let { safeRemoveView(it) }
         islandView = null
-        petView = null
     }
 
     // IslandOverlayView.Listener
