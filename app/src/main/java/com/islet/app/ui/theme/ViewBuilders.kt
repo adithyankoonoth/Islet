@@ -10,6 +10,7 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
+import com.islet.app.data.ThemeMode
 
 object ViewBuilders {
 
