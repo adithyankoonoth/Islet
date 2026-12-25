@@ -42,7 +42,7 @@ class SettingsRepository(context: Context) {
             petOffsetX = prefs.getInt(KEY_PET_OFFSET_X, 18),
             petOffsetY = prefs.getInt(KEY_PET_OFFSET_Y, 46),
             islandWidthScale = prefs.getFloat(KEY_ISLAND_WIDTH_SCALE, 1.0f).coerceIn(0.8f, 1.25f),
-            islandTopOffsetDp = prefs.getInt(KEY_ISLAND_TOP_OFFSET, 8).coerceIn(0, 64),
+            islandTopOffsetDp = prefs.getInt(KEY_ISLAND_TOP_OFFSET, 0).coerceIn(0, 64),
             islandHorizontalOffsetDp = prefs.getInt(KEY_ISLAND_HORIZ_OFFSET, 0).coerceIn(-120, 120),
             animationsEnabled = prefs.getBoolean(KEY_ANIMATIONS_ENABLED, true),
             hapticsEnabled = prefs.getBoolean(KEY_HAPTICS_ENABLED, true),

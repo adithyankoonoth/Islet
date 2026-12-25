@@ -21,6 +21,33 @@ object ViewBuilders {
         ).toInt()
     }
 
+    fun glassIslandBg(
+        palette: IsletPalette,
+        radiusPx: Float,
+        strokeWidthPx: Int
+    ): GradientDrawable {
+        return if (palette.mode == ThemeMode.NORMAL) {
+            GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(
+                    Color.argb(214, 34, 38, 66),
+                    Color.argb(186, 18, 20, 36)
+                )
+            ).apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = radiusPx
+                setStroke(strokeWidthPx, palette.islandBorder)
+            }
+        } else {
+            roundedBg(
+                color = palette.islandBg,
+                radiusPx = radiusPx,
+                strokeColor = palette.islandBorder,
+                strokeWidthPx = strokeWidthPx
+            )
+        }
+    }
+
     fun roundedBg(
         color: Int,
         radiusPx: Float,

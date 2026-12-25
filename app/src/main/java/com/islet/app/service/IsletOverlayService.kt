@@ -142,12 +142,13 @@ class IsletOverlayService : Service(), IslandOverlayView.Listener {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             x = ViewBuilders.dp(this@IsletOverlayService, settings.islandHorizontalOffsetDp.toFloat())
-            y = ViewBuilders.dp(this@IsletOverlayService, settings.islandTopOffsetDp.toFloat()) + cutoutTopInset()
+            y = ViewBuilders.dp(this@IsletOverlayService, settings.islandTopOffsetDp.toFloat())
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
@@ -213,7 +214,7 @@ class IsletOverlayService : Service(), IslandOverlayView.Listener {
     private fun updateWindowPositions(settings: IslandSettings) {
         islandParams?.let { p ->
             p.x = ViewBuilders.dp(this, settings.islandHorizontalOffsetDp.toFloat())
-            p.y = ViewBuilders.dp(this, settings.islandTopOffsetDp.toFloat()) + cutoutTopInset()
+            p.y = ViewBuilders.dp(this, settings.islandTopOffsetDp.toFloat())
             islandView?.let { safeUpdateLayout(it, p) }
         }
     }

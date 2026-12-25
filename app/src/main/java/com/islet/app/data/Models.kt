@@ -57,7 +57,7 @@ data class IslandSettings(
     val petOffsetX: Int = 18,
     val petOffsetY: Int = 46,
     val islandWidthScale: Float = 1.0f,
-    val islandTopOffsetDp: Int = 8,
+    val islandTopOffsetDp: Int = 0,
     val islandHorizontalOffsetDp: Int = 0,
     val animationsEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,

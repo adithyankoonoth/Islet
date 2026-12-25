@@ -118,15 +118,15 @@ class IslandOverlayView(context: Context) : FrameLayout(context) {
         val shouldWalk = s.petEnabled && s.petMovementEnabled && s.animationsEnabled
 
         val pillFrame = FrameLayout(context).apply {
-            background = ViewBuilders.roundedBg(
-                color = palette.islandBg,
+            background = ViewBuilders.glassIslandBg(
+                palette = palette,
                 radiusPx = dp(99f).toFloat(),
-                strokeColor = palette.islandBorder,
                 strokeWidthPx = dp(1f).coerceAtLeast(1)
             )
-            elevation = dp(6f).toFloat()
+            elevation = if (palette.mode == com.islet.app.data.ThemeMode.NORMAL) dp(10f).toFloat() else dp(4f).toFloat()
             clipChildren = true
             clipToPadding = true
+            clipToOutline = true
             setOnClickListener { listener?.onToggleExpand() }
             layoutParams = LinearLayout.LayoutParams(pillWidth, pillHeight)
         }
@@ -151,6 +151,32 @@ class IslandOverlayView(context: Context) : FrameLayout(context) {
                 petView.translationX = usableTrack / 2f
                 petView.scaleX = 1f
             }
+            return pillFrame
+        }
+
+        if (active?.type == ActivityType.MEDIA) {
+            // Music playing mode in collapsed pill: tiny pet + animated waveform (tap to reveal music info)
+            val waveColor = if (palette.mode == com.islet.app.data.ThemeMode.MINIMAL) {
+                Color.WHITE
+            } else {
+                Color.rgb(165, 180, 252)
+            }
+            val wave = MusicWaveView(context).apply {
+                barColor = waveColor
+                isPlaying = state.media?.isPlaying == true && s.animationsEnabled
+            }
+            val waveContainer = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12f), dp(3f), dp(14f), dp(3f))
+            }
+            if (s.petEnabled) {
+                val petView = createInlinePet(s, isWalking = false)
+                waveContainer.addView(petView, LinearLayout.LayoutParams(petSizePx, petSizePx))
+            }
+            waveContainer.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+            waveContainer.addView(wave, LinearLayout.LayoutParams(dp(22f), dp(15f)))
+            pillFrame.addView(waveContainer, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
             return pillFrame
         }
 
@@ -292,13 +318,13 @@ class IslandOverlayView(context: Context) : FrameLayout(context) {
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16f), dp(14f), dp(16f), dp(14f))
-            background = ViewBuilders.roundedBg(
-                color = palette.islandBg,
+            background = ViewBuilders.glassIslandBg(
+                palette = palette,
                 radiusPx = dp(26f).toFloat(),
-                strokeColor = palette.islandBorder,
                 strokeWidthPx = dp(1f).coerceAtLeast(1)
             )
-            elevation = dp(10f).toFloat()
+            elevation = if (palette.mode == com.islet.app.data.ThemeMode.NORMAL) dp(12f).toFloat() else dp(6f).toFloat()
+            clipToOutline = true
             layoutParams = LinearLayout.LayoutParams(cardWidth, LinearLayout.LayoutParams.WRAP_CONTENT)
         }
 
