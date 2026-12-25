@@ -8,7 +8,7 @@ android {
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.islet.app'
+        applicationId 'com.favverse.islet'
         minSdk 29
         targetSdk 35
         versionCode 1
